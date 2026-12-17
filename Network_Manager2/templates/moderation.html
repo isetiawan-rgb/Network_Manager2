@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Content Moderation - NetManager{% endblock %}
+{% block page_title %}Content Moderation (DNS & HTTPS SNI){% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Tambah Domain ke Daftar Blokir</h2>
+    <form action="/block_domain" method="POST" class="inline-form">
+        <input type="text" name="domain" placeholder="Contoh: tiktok.com atau youtube.com" required>
+        <button type="submit" class="btn btn-danger">Blokir Domain</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Daftar Domain Diblokir ({{ blocked_domains|length }})</h2>
+    <ul class="domain-list">
+        {% for item in blocked_domains %}
+        <li>
+            <div>
+                <code><strong>{{ item.domain }}</strong></code>
+                <small class="text-muted"> &mdash; Ditambahkan {{ item.added_at }}</small>
+            </div>
+            <form action="/unblock_domain" method="POST" style="display:inline;">
+                <input type="hidden" name="domain" value="{{ item.domain }}">
+                <button type="submit" class="btn-sm btn-outline">Hapus Blokir</button>
+            </form>
+        </li>
+        {% else %}
+        <li class="empty-state">Belum ada domain yang diblokir.</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

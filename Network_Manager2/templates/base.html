@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Network Gateway & Policy Manager{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <h2>NetManager</h2>
+                <span>Gateway & Policy Control</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+                    Dashboard Overview
+                </a>
+                <a href="{{ url_for('devices_page') }}" class="nav-link {% if request.endpoint == 'devices_page' %}active{% endif %}">
+                    Perangkat & Traffic
+                </a>
+                <a href="{{ url_for('moderation_page') }}" class="nav-link {% if request.endpoint == 'moderation_page' %}active{% endif %}">
+                    Content Moderation
+                </a>
+                <a href="{{ url_for('tracker_page') }}" class="nav-link {% if request.endpoint == 'tracker_page' %}active{% endif %}">
+                    Live Traffic Tracker
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div><strong>Subnet:</strong> {{ subnet }}</div>
+                <div><strong>Interface:</strong> {{ iface }}</div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="header">
+                <div>
+                    <h1>{% block page_title %}Network Gateway & Policy Manager{% endblock %}</h1>
+                    <p class="subtitle">
+                        Media Aktif: <strong>{{ medium }}</strong> |
+                        Subnet: <strong>{{ subnet }}</strong>
+                    </p>
+                </div>
+                <div class="live-indicator">
+                    <span class="pulse-dot"></span> LIVE TELEMETRY (2s)
+                </div>
+            </div>
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

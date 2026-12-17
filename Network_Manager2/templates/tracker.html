@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Live Traffic Tracker - NetManager{% endblock %}
+{% block page_title %}Live Website & Domain Tracker{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header-flex">
+        <h2>Riwayat Akses Real-Time</h2>
+        <div class="inline-form" style="align-items: center;">
+            <input type="text" id="search-domain" placeholder="Cari domain / perangkat..." style="min-width: 220px;">
+            <form action="/clear_sites" method="POST" style="margin: 0;">
+                <button type="submit" class="btn-sm btn-outline">Bersihkan Riwayat</button>
+            </form>
+        </div>
+    </div>
+    <div class="table-responsive" style="max-height: 540px; overflow-y: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>Perangkat & IP</th>
+                    <th>Website / Domain Diakses</th>
+                    <th>Protokol</th>
+                    <th>Status</th>
+                    <th>Tindakan Cepat</th>
+                </tr>
+            </thead>
+            <tbody id="sites-tbody">
+                <tr>
+                    <td colspan="6" class="empty-state">Belum ada aktivitas website yang terdeteksi dari perangkat klien...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let latestSites = [];
+
+    function renderSites() {
+        const keyword = document.getElementById('search-domain').value.toLowerCase().trim();
+        const filtered = keyword
+            ? latestSites.filter(s =>
+                s.domain.toLowerCase().includes(keyword) ||
+                s.device.toLowerCase().includes(keyword) ||
+                s.ip.toLowerCase().includes(keyword)
+              )
+            : latestSites;
+
+        const tbody = document.getElementById('sites-tbody');
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada aktivitas yang cocok.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(s => {
+            const isBlocked = s.status === 'Blocked';
+            const statusBadge = isBlocked
+                ? '<span class="badge badge-danger">Blocked</span>'
+                : '<span class="badge badge-success">Allowed</span>';
+
+            const blockBtn = isBlocked
+                ? '<span class="text-muted">Sudah Diblokir</span>'
+                : `<form action="/block_domain" method="POST" style="display:inline;">
+                       <input type="hidden" name="domain" value="${s.domain}">
+                       <button type="submit" class="btn-sm btn-danger">Blokir Situs</button>
+                   </form>`;
+
+            return `
+                <tr>
+                    <td><code>${s.time}</code></td>
+                    <td><strong>${s.device}</strong> <small class="text-muted">(${s.ip})</small></td>
+                    <td><strong>${s.domain}</strong></td>
+                    <td><small>${s.protocol}</small></td>
+                    <td>${statusBadge}</td>
+                    <td>${blockBtn}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    document.getElementById('search-domain').addEventListener('input', renderSites);
+
+    async function fetchSites() {
+        try {
+            const res = await fetch('/api/realtime');
+            const data = await res.json();
+            latestSites = data.visited_sites || [];
+            renderSites();
+        } catch (err) {
+            console.error("Gagal mengambil riwayat situs:", err);
+        }
+    }
+
+    fetchSites();
+    setInterval(fetchSites, 2000);
+</script>
+{% endblock %}

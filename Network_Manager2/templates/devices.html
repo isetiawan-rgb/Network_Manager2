@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Perangkat & Traffic - NetManager{% endblock %}
+{% block page_title %}Perangkat & Traffic Control{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Monitoring Perangkat & Kontrol Akses (Real-Time)</h2>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>IP & MAC Address</th>
+                    <th>Nama Perangkat</th>
+                    <th>Kecepatan Real-Time (Down / Up)</th>
+                    <th>Limit Speed (Down / Up)</th>
+                    <th>Pemakaian Kuota</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="devices-tbody">
+                <tr>
+                    <td colspan="7" class="empty-state">Memindai jaringan secara real-time...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Registrasi MAC & Traffic Engineering</h2>
+    <form action="/register_mac" method="POST" class="stack-form">
+        <div class="grid-2">
+            <div class="stack-form">
+                <label>Alamat MAC Perangkat (Klik MAC di tabel untuk mengisi otomatis):</label>
+                <input type="text" id="input-mac" name="mac" placeholder="aa:bb:cc:11:22:33" required>
+            </div>
+            <div class="stack-form">
+                <label>Nama / Identitas Pengguna:</label>
+                <input type="text" id="input-name" name="name" placeholder="Contoh: iPhone Fadli" required>
+            </div>
+        </div>
+
+        <div class="inline-form">
+            <div style="flex: 1;">
+                <label>Limit Download (Mbps):</label>
+                <input type="number" id="input-down" name="speed" value="10" min="0.5" max="1000" step="0.5" required style="width:100%; margin-top:4px;">
+            </div>
+            <div style="flex: 1;">
+                <label>Limit Upload (Mbps):</label>
+                <input type="number" id="input-up" name="upload_speed" value="5" min="0.5" max="1000" step="0.5" required style="width:100%; margin-top:4px;">
+            </div>
+            <div style="flex: 1;">
+                <label>Batas Kuota (MB, 0=Unlim):</label>
+                <input type="number" id="input-quota" name="quota" value="500" min="0" step="50" required style="width:100%; margin-top:4px;">
+            </div>
+        </div>
+
+        <div style="margin-top: 6px;">
+            <button type="submit" class="btn btn-primary">Simpan & Terapkan ke Kernel</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function fillForm(mac, name, downLimit = 10, upLimit = 5, quota = 500) {
+        document.getElementById('input-mac').value = mac;
+        document.getElementById('input-name').value = name !== 'Perangkat Hotspot' ? name : '';
+        document.getElementById('input-down').value = downLimit;
+        document.getElementById('input-up').value = upLimit;
+        document.getElementById('input-quota').value = quota;
+        document.getElementById('input-mac').focus();
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    async function fetchDevices() {
+        try {
+            const res = await fetch('/api/realtime');
+            const data = await res.json();
+            const tbody = document.getElementById('devices-tbody');
+
+            if (data.devices.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Tidak ada perangkat terdeteksi.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.devices.map(d => {
+                let badgeClass = 'badge-warning';
+                if (d.status === 'Authorized') badgeClass = 'badge-success';
+                else if (d.status.includes('Blocked') || d.status.includes('Quota')) badgeClass = 'badge-danger';
+
+                const quotaText = d.registered
+                    ? (d.quota_mb > 0 ? `${d.used_mb} / ${d.quota_mb} MB` : `${d.used_mb} MB / Unlimited`)
+                    : '-';
+
+                const actions = d.registered ? `
+                    <form action="/device_action" method="POST" style="display:inline;">
+                        <input type="hidden" name="mac" value="${d.mac}">
+                        <input type="hidden" name="action" value="toggle_block">
+                        <button type="submit" class="btn-sm btn-secondary">${d.status === 'Authorized' ? 'Blokir' : 'Izinkan'}</button>
+                    </form>
+                    <form action="/device_action" method="POST" style="display:inline;">
+                        <input type="hidden" name="mac" value="${d.mac}">
+                        <input type="hidden" name="action" value="reset_quota">
+                        <button type="submit" class="btn-sm btn-outline">Reset</button>
+                    </form>
+                    <form action="/device_action" method="POST" style="display:inline;">
+                        <input type="hidden" name="mac" value="${d.mac}">
+                        <input type="hidden" name="action" value="delete">
+                        <button type="submit" class="btn-sm btn-danger">Hapus</button>
+                    </form>
+                ` : `<button type="button" class="btn-sm btn-primary" onclick="fillForm('${d.mac}', '${d.hostname}')">Daftarkan</button>`;
+
+                return `
+                    <tr>
+                        <td>
+                            <strong>${d.ip}</strong><br>
+                            <code class="clickable-mac" onclick="fillForm('${d.mac}', '${d.hostname}', ${d.speed_limit}, ${d.upload_limit}, ${d.quota_mb})">${d.mac}</code>
+                        </td>
+                        <td>${d.hostname}</td>
+                        <td>
+                            <span style="color:#0d6efd; font-weight:600;">&darr; ${d.down_kbps} Kbps</span><br>
+                            <span style="color:#198754; font-weight:600;">&uarr; ${d.up_kbps} Kbps</span>
+                        </td>
+                        <td>
+                            <strong>&darr; ${d.speed_limit} Mbps</strong><br>
+                            <small class="text-muted">&uarr; ${d.upload_limit} Mbps</small>
+                        </td>
+                        <td>${quotaText}</td>
+                        <td><span class="badge ${badgeClass}">${d.status}</span></td>
+                        <td>${actions}</td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (err) {
+            console.error("Gagal mengambil perangkat:", err);
+        }
+    }
+
+    fetchDevices();
+    setInterval(fetchDevices, 2000);
+</script>
+{% endblock %}
